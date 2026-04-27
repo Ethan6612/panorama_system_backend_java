@@ -3,8 +3,9 @@
 ## 基础信息
 
 - **Base URL**: `http://localhost:8000`
-- **认证方式**: JWT Token (部分接口需要)
+- **认证方式**: JWT Token (部分接口需要，在Header中携带)
 - **响应格式**: JSON
+- **技术栈**: Spring Boot 3.2.0 + Spring Security + JWT + MySQL + JPA
 
 ---
 
@@ -1058,9 +1059,220 @@ Response:
 
 ---
 
-## 7. 性能监控 (自动定时任务)
+## 7. 用户交互模块 (/api/interaction)
 
-### 7.1 性能数据收集
+### 7.1 收藏全景图
+```
+POST /api/interaction/favorites/{panoramaId}
+Authorization: Bearer {token}
+
+Response:
+{
+  "code": "200",
+  "msg": "收藏成功",
+  "data": null
+}
+```
+
+### 7.2 取消收藏
+```
+DELETE /api/interaction/favorites/{panoramaId}
+Authorization: Bearer {token}
+
+Response:
+{
+  "code": "200",
+  "msg": "取消收藏成功",
+  "data": null
+}
+```
+
+### 7.3 获取用户收藏列表
+```
+GET /api/interaction/favorites?page=1&pageSize=10
+Authorization: Bearer {token}
+
+Query Parameters:
+- page: 页码(默认1)
+- pageSize: 每页数量(默认10)
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": {
+    "list": [
+      {
+        "id": 1,
+        "panorama_id": 1,
+        "panorama_name": "天安门广场",
+        "thumbnail": "/api/images/1",
+        "created_at": "2024-01-01T10:00:00"
+      }
+    ],
+    "total": 20,
+    "page": 1,
+    "pageSize": 10
+  }
+}
+```
+
+---
+
+## 8. 性能监控模块 (/api/manager/monitor)
+
+### 8.1 获取性能监控数据
+```
+GET /api/manager/monitor/performance?timeRange=24h&metric_type=&hours=24
+Authorization: Bearer {token}
+
+Query Parameters:
+- timeRange: 时间范围 1h | 24h | 7d | 30d (可选)
+- metric_type: 指标类型 cpu | memory (可选)
+- hours: 小时数(默认24)
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": [
+    {
+      "timestamp": "2024-01-01T10:00:00",
+      "cpu_usage": 45.2,
+      "memory_usage": 62.8,
+      "disk_usage": 55.0
+    }
+  ]
+}
+```
+
+### 8.2 获取服务状态列表
+```
+GET /api/manager/monitor/services
+Authorization: Bearer {token}
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": [
+    {
+      "service_name": "数据库服务",
+      "status": "running",
+      "uptime": "99.9%",
+      "last_check": "2024-01-01T10:00:00"
+    }
+  ]
+}
+```
+
+### 8.3 获取系统告警信息
+```
+GET /api/manager/monitor/alerts
+Authorization: Bearer {token}
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": {
+    "total_alerts": 3,
+    "critical": 1,
+    "warning": 2,
+    "alerts": [
+      {
+        "level": "critical",
+        "message": "CPU使用率超过90%",
+        "timestamp": "2024-01-01T10:00:00"
+      }
+    ]
+  }
+}
+```
+
+### 8.4 获取监控配置
+```
+GET /api/manager/monitor/config
+Authorization: Bearer {token}
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": {
+    "cpu_threshold": 80,
+    "memory_threshold": 85,
+    "check_interval": 60
+  }
+}
+```
+
+### 8.5 更新监控配置
+```
+PUT /api/manager/monitor/config
+Authorization: Bearer {token}
+Content-Type: application/json
+
+Request Body:
+{
+  "cpu_threshold": 85,
+  "memory_threshold": 90,
+  "check_interval": 120
+}
+
+Response:
+{
+  "code": "200",
+  "msg": "配置更新成功",
+  "data": null
+}
+```
+
+### 8.6 获取系统详细信息
+```
+GET /api/manager/monitor/system/info
+Authorization: Bearer {token}
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": {
+    "os_name": "Windows 11",
+    "os_version": "10.0",
+    "cpu_cores": 8,
+    "total_memory": "16GB",
+    "jvm_version": "17.0.1"
+  }
+}
+```
+
+### 8.7 获取指定服务的运行日志
+```
+GET /api/manager/monitor/service-logs?service_name=database&limit=100&level=ERROR
+Authorization: Bearer {token}
+
+Query Parameters:
+- service_name: 服务名称(必填)
+- limit: 日志条数(默认100)
+- level: 日志级别 DEBUG | INFO | WARN | ERROR (可选)
+
+Response:
+{
+  "code": "200",
+  "msg": "success",
+  "data": [
+    {
+      "timestamp": "2024-01-01T10:00:00",
+      "level": "ERROR",
+      "message": "数据库连接超时",
+      "service": "database"
+    }
+  ]
+}
+```
+
+### 8.8 性能数据收集 (自动定时任务)
 ```
 定时任务: 每60秒自动执行
 功能: 收集CPU使用率、内存使用率等系统指标
@@ -1101,14 +1313,21 @@ Response:
 
 2. **图片存储**: 当前实现将图片存储在数据库LONGBLOB字段,生产环境建议使用文件系统或OSS
 
-3. **密码加密**: 当前为演示目的使用明文密码,生产环境必须使用BCrypt加密
+3. **密码加密**: 已使用BCrypt进行密码加密,确保安全性
 
-4. **IP地址**: 操作日志中的IP地址当前硬编码为127.0.0.1,实际应从HttpServletRequest获取
+4. **IP地址**: 操作日志中的IP地址应从HttpServletRequest获取真实客户端IP
 
 5. **分页参数**: 所有列表接口都支持分页,page从1开始,pageSize默认10
 
+6. **跨域配置**: 已配置CORS允许跨域访问,可根据实际需求调整允许的域名
+
+7. **事务管理**: Service层方法已添加@Transactional注解,确保数据一致性
+
+8. **参数验证**: 使用Jakarta Validation进行请求参数验证,不符合规则会返回400错误
+
 ---
 
-**文档版本**: v1.1  
-**最后更新**: 2026-04-22  
-**维护者**: 开发团队
+**文档版本**: v2.0  
+**最后更新**: 2026-04-27  
+**维护者**: 开发团队  
+**更新说明**: 新增用户交互模块、性能监控API接口、服务状态监控等功能
